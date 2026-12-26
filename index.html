@@ -1,0 +1,1271 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>新春かるた合戦</title>
+  <style>
+    :root {
+      --vermilion: #c93326;
+      --vermilion-dark: #8e1e15;
+      --gold: #d9a441;
+      --gold-light: #f6e2a1;
+      --washi: #faf3e0;
+      --washi-warm: #f2e4c4;
+      --ink: #231914;
+      --pine: #1e4d34;
+      --indigo: #233352;
+      --font-serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", "IPAPGothic", "IPAGothic", serif;
+      --font-sans: "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", "IPAPGothic", "IPAGothic", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #2b241c;
+      font-family: var(--font-sans);
+      color: var(--ink);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      contain: strict;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+      transform: translateZ(0);
+    }
+
+    /* Overlay container */
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+      contain: layout style;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* ================= TITLE OVERLAY ================= */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+      background: rgba(24, 15, 10, 0.56);
+      z-index: 30;
+      contain: layout style paint;
+    }
+
+    .title-scroll {
+      position: relative;
+      width: min(520px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(135deg, #fffaec 0%, #f4e7c8 100%);
+      border: 4px solid var(--pine);
+      outline: 3px solid var(--gold);
+      border-radius: 12px;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.38);
+      padding: 24px 24px 22px;
+      text-align: center;
+      transform: translateZ(0);
+    }
+
+    .title-seal {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      width: 44px;
+      height: 44px;
+      border: 2.5px solid var(--vermilion);
+      border-radius: 6px;
+      color: var(--vermilion);
+      font-family: var(--font-serif);
+      font-weight: 900;
+      font-size: 16px;
+      line-height: 1.05;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: rotate(6deg);
+      opacity: 0.88;
+      background: rgba(255, 248, 236, 0.6);
+    }
+
+    .title-badge {
+      display: inline-block;
+      background: var(--vermilion);
+      color: var(--gold-light);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      padding: 4px 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--gold);
+      margin-bottom: 8px;
+    }
+
+    .game-title {
+      margin: 4px 0 6px;
+      font-family: var(--font-serif);
+      font-size: clamp(30px, 6.2vw, 46px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: var(--ink);
+      text-shadow: 0 2px 0 var(--gold-light);
+    }
+
+    .title-subtitle {
+      margin: 0 0 16px;
+      font-size: 14px;
+      color: #5a4636;
+      font-weight: 600;
+    }
+
+    .diff-label {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--pine);
+      margin-bottom: 8px;
+      letter-spacing: 0.1em;
+    }
+
+    .diff-group {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .diff-btn {
+      min-height: 52px;
+      padding: 8px 6px;
+      border-radius: 8px;
+      border: 2px solid #c5b18c;
+      background: #fffaf0;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: transform 0.1s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+    }
+
+    .diff-btn small {
+      font-size: 11px;
+      font-weight: 600;
+      color: #6b5643;
+    }
+
+    .diff-btn.active {
+      background: linear-gradient(180deg, #fff4d6 0%, #f5dc99 100%);
+      border-color: var(--vermilion);
+      color: var(--vermilion-dark);
+      outline: 2px solid rgba(201, 51, 38, 0.25);
+      transform: translate3d(0, -1px, 0);
+    }
+
+    .diff-btn.active small {
+      color: var(--vermilion-dark);
+    }
+
+    .diff-desc {
+      min-height: 36px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #4c3b2c;
+      background: rgba(30, 77, 52, 0.08);
+      border-radius: 8px;
+      padding: 8px 12px;
+      margin-bottom: 18px;
+    }
+
+    .start-btn {
+      width: 100%;
+      min-height: 54px;
+      padding: 12px 24px;
+      border-radius: 10px;
+      border: 2.5px solid var(--gold-light);
+      background: linear-gradient(180deg, #d83d2e 0%, #a51e13 100%);
+      color: #fffaf0;
+      font-family: var(--font-serif);
+      font-size: 22px;
+      font-weight: 900;
+      letter-spacing: 0.16em;
+      cursor: pointer;
+      box-shadow: 0 5px 0 #6b120b;
+      transition: transform 0.08s ease;
+    }
+
+    .start-btn:active {
+      transform: translate3d(0, 3px, 0);
+    }
+
+    .title-secondary-btn {
+      width: 100%;
+      min-height: 46px;
+      margin-top: 10px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      border: 2px solid var(--pine);
+      background: linear-gradient(180deg, #fffdf6 0%, #efe1be 100%);
+      color: var(--pine);
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      box-shadow: 0 3px 0 rgba(30, 77, 52, 0.35);
+      transition: transform 0.08s ease;
+    }
+
+    .title-secondary-btn:active {
+      transform: translate3d(0, 2px, 0);
+    }
+
+    .title-hint {
+      margin-top: 12px;
+      font-size: 12px;
+      color: #6b5643;
+    }
+
+    /* ================= HUD OVERLAY ================= */
+    #hud-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 22;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      contain: layout style;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      padding-left: 52px; /* Safe clearance for host Play menu on phones */
+    }
+
+    .hud-pill-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: rgba(35, 25, 20, 0.9);
+      color: var(--washi);
+      border: 1.5px solid var(--gold);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .hud-pill strong {
+      color: var(--gold-light);
+      font-size: 15px;
+    }
+
+    .hud-controls {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .hud-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1.5px solid var(--gold);
+      background: rgba(35, 25, 20, 0.92);
+      color: var(--washi);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      transition: transform 0.08s ease;
+    }
+
+    .hud-btn:active {
+      transform: scale(0.96);
+    }
+
+    /* Yomifuda Reading Scroll Banner + Goro Mnemonic Card */
+    #yomifuda-wrap {
+      position: fixed;
+      left: 50%;
+      top: max(10px, env(safe-area-inset-top));
+      transform: translate3d(-50%, 0, 0);
+      will-change: transform;
+      contain: layout style paint;
+      pointer-events: none;
+      z-index: 23;
+      width: min(690px, calc(100vw - 540px));
+      min-width: 240px;
+      display: flex;
+      align-items: stretch;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .yomifuda-goro {
+      flex: 0 1 196px;
+      min-width: 148px;
+      background: linear-gradient(180deg, #f9f3e3 0%, #ede0c4 100%);
+      border: 2.5px solid var(--indigo);
+      outline: 2px solid var(--gold);
+      border-radius: 10px;
+      padding: 6px 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      text-align: left;
+      contain: layout style paint;
+    }
+
+    .yomifuda-goro-tag {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      color: var(--indigo);
+      margin-bottom: 2px;
+      line-height: 1.1;
+    }
+
+    .yomifuda-goro-text {
+      font-family: var(--font-serif);
+      font-size: clamp(12px, 1.35vw, 15px);
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.35;
+      letter-spacing: 0.03em;
+      word-break: keep-all;
+      overflow-wrap: anywhere;
+    }
+
+    .yomifuda-goro-text .kimariji {
+      color: var(--vermilion);
+      background: rgba(217, 164, 65, 0.28);
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+
+    .yomifuda-goro-kana {
+      font-size: 10px;
+      font-weight: 700;
+      color: #5b4534;
+      line-height: 1.25;
+      margin-top: 2px;
+      overflow-wrap: anywhere;
+    }
+
+    .yomifuda-banner {
+      flex: 1 1 auto;
+      min-width: 0;
+      background: linear-gradient(180deg, #fdf7e8 0%, #f4e8ca 100%);
+      border: 2.5px solid var(--pine);
+      outline: 2px solid var(--gold);
+      border-radius: 10px;
+      padding: 7px 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-align: center;
+      contain: layout style paint;
+    }
+
+    .yomifuda-banner.captured {
+      border-color: var(--vermilion);
+      background: linear-gradient(180deg, #fff6df 0%, #fce5b8 100%);
+    }
+
+    .yomifuda-art-thumb {
+      flex: 0 0 54px;
+      width: 54px;
+      height: 54px;
+      border-radius: 8px;
+      border: 2px solid var(--gold);
+      background-color: #fbf2db;
+      background-image: url('assets/sprites/yomifuda_poets_10x10.png');
+      background-size: 1000% 1000%;
+      background-repeat: no-repeat;
+    }
+
+    .yomifuda-banner-body {
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .yomifuda-tag {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: var(--vermilion);
+      margin-bottom: 2px;
+    }
+
+    .yomifuda-text {
+      font-family: var(--font-serif);
+      font-size: clamp(16px, 2.3vw, 22px);
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.3;
+      min-height: 1.35em;
+      letter-spacing: 0.06em;
+    }
+
+    .yomifuda-text .kimariji {
+      color: var(--vermilion);
+      text-decoration: underline;
+      text-decoration-color: var(--gold);
+      text-underline-offset: 3px;
+    }
+
+    .yomifuda-sub {
+      font-size: 12px;
+      font-weight: 700;
+      color: #5b4534;
+      margin-top: 2px;
+      min-height: 1.2em;
+    }
+
+    /* ================= STUDY MODE OVERLAY (読み札一覧) ================= */
+    #study-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      background: rgba(18, 12, 8, 0.72);
+      z-index: 40;
+      contain: layout style paint;
+    }
+
+    .study-modal {
+      width: min(920px, 96vw);
+      height: min(88dvh, 760px);
+      background: linear-gradient(180deg, #fdf7e7 0%, #f3e4c2 100%);
+      border: 4px solid var(--pine);
+      outline: 3px solid var(--gold);
+      border-radius: 14px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: translateZ(0);
+    }
+
+    .study-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: linear-gradient(90deg, #1b442e 0%, #255a3e 100%);
+      color: var(--washi);
+      border-bottom: 3px solid var(--gold);
+      flex-shrink: 0;
+    }
+
+    .study-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .study-title {
+      margin: 0;
+      font-family: var(--font-serif);
+      font-size: clamp(18px, 3vw, 24px);
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: #fffaf0;
+    }
+
+    .study-count-badge {
+      background: var(--vermilion);
+      color: var(--gold-light);
+      border: 1.5px solid var(--gold);
+      border-radius: 999px;
+      padding: 2px 10px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .study-close-btn {
+      min-width: 44px;
+      min-height: 44px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 2px solid var(--gold-light);
+      background: rgba(35, 25, 20, 0.78);
+      color: #fffaf0;
+      font-family: var(--font-sans);
+      font-size: 14px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .study-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      background: rgba(255, 250, 236, 0.85);
+      border-bottom: 1.5px solid #d5c199;
+      flex-shrink: 0;
+    }
+
+    .study-search {
+      flex: 1 1 200px;
+      min-height: 40px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 2px solid #c5b18c;
+      background: #fffdf8;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .study-search:focus {
+      outline: none;
+      border-color: var(--pine);
+    }
+
+    .study-filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .study-filter-btn {
+      min-height: 36px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1.5px solid #c5b18c;
+      background: #fffaf0;
+      color: #4c3b2c;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+
+    .study-filter-btn.active {
+      background: var(--vermilion);
+      border-color: var(--vermilion-dark);
+      color: #fffaf0;
+    }
+
+    .study-list {
+      flex: 1 1 auto;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px 14px 18px;
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      align-content: start;
+      contain: strict;
+    }
+
+    .study-empty {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 36px 16px;
+      font-size: 15px;
+      font-weight: 700;
+      color: #6b5643;
+    }
+
+    .yomifuda-card {
+      background: linear-gradient(155deg, #fffdf6 0%, #f6ead0 100%);
+      border: 2.5px solid var(--pine);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      content-visibility: auto;
+      contain-intrinsic-size: 220px;
+      contain: layout style paint;
+    }
+
+    .yomifuda-card.is-playing {
+      border-color: var(--vermilion);
+      outline: 2px solid var(--gold);
+    }
+
+    .yc-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+      border-bottom: 1px dashed #d3be94;
+      padding-bottom: 6px;
+    }
+
+    .yc-meta {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 800;
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    .yc-num {
+      background: var(--pine);
+      color: var(--gold-light);
+      font-family: var(--font-serif);
+      font-size: 12px;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .yc-kimariji-pill {
+      background: rgba(201, 51, 38, 0.12);
+      color: var(--vermilion-dark);
+      border: 1px solid rgba(201, 51, 38, 0.45);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 12px;
+      font-weight: 800;
+    }
+
+    .yc-body {
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+
+    .yc-art {
+      flex: 0 0 78px;
+      width: 78px;
+      height: 78px;
+      border-radius: 8px;
+      border: 2px solid var(--gold);
+      background-color: #fbf2dc;
+      background-image: url('assets/sprites/yomifuda_poets_10x10.png');
+      background-size: 1000% 1000%;
+      background-repeat: no-repeat;
+    }
+
+    .yc-poems {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .yc-block-label {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--pine);
+      letter-spacing: 0.08em;
+      margin-right: 4px;
+    }
+
+    .yc-kami {
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.35;
+    }
+
+    .yc-kami-kana {
+      font-size: 12px;
+      color: #5b4534;
+      line-height: 1.35;
+      word-break: break-all;
+    }
+
+    .yc-kami-kana .kimariji {
+      color: var(--vermilion);
+      font-weight: 900;
+      background: rgba(217, 164, 65, 0.25);
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+
+    .yc-shimo-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: rgba(30, 77, 52, 0.06);
+      border-radius: 6px;
+      padding: 5px 8px;
+    }
+
+    .yc-shimo-text {
+      font-family: var(--font-serif);
+      font-size: 14px;
+      font-weight: 800;
+      color: #2c2119;
+      line-height: 1.35;
+    }
+
+    .yc-shimo-kana {
+      font-size: 11px;
+      color: #6b5643;
+      margin-top: 2px;
+    }
+
+    .yc-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .yc-goro {
+      flex: 1 1 180px;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(35, 51, 82, 0.08);
+      border: 1px solid rgba(35, 51, 82, 0.24);
+      border-radius: 7px;
+      padding: 4px 8px;
+    }
+
+    .yc-goro-label {
+      flex: 0 0 auto;
+      background: var(--indigo);
+      color: var(--gold-light);
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.06em;
+    }
+
+    .yc-goro-text {
+      font-family: var(--font-serif);
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--ink);
+      line-height: 1.3;
+    }
+
+    .yc-goro-text .kimariji {
+      color: var(--vermilion);
+      font-weight: 900;
+      background: rgba(217, 164, 65, 0.28);
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+
+    .yc-goro-body {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 1px;
+    }
+
+    .yc-goro-kana {
+      font-size: 11px;
+      font-weight: 600;
+      color: #5b4534;
+      line-height: 1.25;
+      overflow-wrap: anywhere;
+    }
+
+    .yc-play-btn {
+      min-height: 38px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1.5px solid var(--pine);
+      background: #fffaf0;
+      color: var(--pine);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .yc-play-btn.playing {
+      background: var(--vermilion);
+      border-color: var(--vermilion-dark);
+      color: #fffaf0;
+    }
+
+    /* ================= RESULT OVERLAY ================= */
+    #result-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: rgba(18, 12, 8, 0.68);
+      z-index: 35;
+      contain: layout style paint;
+    }
+
+    .result-card {
+      width: min(480px, 94vw);
+      max-height: 92dvh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, #fdf6e4 0%, #f2e2be 100%);
+      border: 4px solid var(--vermilion);
+      outline: 3px solid var(--gold);
+      border-radius: 14px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+      padding: 22px 22px 20px;
+      text-align: center;
+      transform: translateZ(0);
+    }
+
+    .result-heading {
+      font-family: var(--font-serif);
+      font-size: clamp(26px, 5vw, 34px);
+      font-weight: 900;
+      color: var(--vermilion-dark);
+      margin: 0 0 4px;
+      letter-spacing: 0.1em;
+    }
+
+    .result-msg {
+      font-size: 14px;
+      font-weight: 700;
+      color: #574231;
+      margin: 0 0 14px;
+    }
+
+    .ranking-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .rank-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(255, 252, 244, 0.9);
+      border: 2px solid #d5c199;
+      font-weight: 800;
+    }
+
+    .rank-row.is-player {
+      border-color: var(--vermilion);
+      background: linear-gradient(90deg, #fff6de 0%, #fde8b8 100%);
+    }
+
+    .rank-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 16px;
+    }
+
+    .rank-medal {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background: var(--pine);
+      color: var(--washi);
+      font-size: 14px;
+      font-weight: 900;
+    }
+
+    .rank-row:nth-child(1) .rank-medal {
+      background: linear-gradient(180deg, #f3c651 0%, #c68d1e 100%);
+      color: #3a2304;
+    }
+
+    .rank-row:nth-child(2) .rank-medal {
+      background: linear-gradient(180deg, #d7dce2 0%, #8d97a4 100%);
+      color: #1f252d;
+    }
+
+    .rank-row:nth-child(3) .rank-medal {
+      background: linear-gradient(180deg, #d79765 0%, #9b5c2d 100%);
+      color: #fff;
+    }
+
+    .rank-score {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      color: var(--vermilion-dark);
+    }
+
+    .rank-fouls {
+      font-size: 12px;
+      font-weight: 600;
+      color: #77604c;
+      margin-left: 6px;
+    }
+
+    .result-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .result-study-btn {
+      width: 100%;
+      min-height: 44px;
+      margin-top: 10px;
+      padding: 8px 14px;
+      border-radius: 10px;
+      border: 2px solid var(--gold);
+      background: #fffaf0;
+      color: var(--ink);
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .btn-secondary {
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 2px solid var(--pine);
+      background: var(--washi);
+      color: var(--pine);
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    .btn-primary {
+      min-height: 48px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 2px solid var(--gold-light);
+      background: linear-gradient(180deg, #d83d2e 0%, #a51e13 100%);
+      color: #fffaf0;
+      font-family: var(--font-serif);
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #6b120b;
+    }
+
+    /* Medium / editor pane adjustments */
+    @media (max-width: 1140px) {
+      .hud-btn span.btn-text {
+        display: none;
+      }
+      .hud-pill {
+        padding: 5px 10px;
+        font-size: 13px;
+      }
+      #yomifuda-wrap {
+        left: 222px;
+        right: 162px;
+        width: auto;
+        transform: none;
+        gap: 6px;
+      }
+      .yomifuda-goro {
+        flex: 0 1 154px;
+        min-width: 118px;
+        padding: 5px 8px;
+      }
+      .yomifuda-goro-text {
+        font-size: 12px;
+      }
+    }
+
+    /* Compact phone portrait & landscape adjustments */
+    @media (max-width: 760px) {
+      #yomifuda-wrap {
+        left: 12px;
+        right: 12px;
+        width: auto;
+        transform: none;
+        top: max(58px, calc(env(safe-area-inset-top) + 52px));
+        gap: 6px;
+      }
+      .yomifuda-goro {
+        flex: 0 0 120px;
+        min-width: 104px;
+        padding: 5px 7px;
+      }
+      .yomifuda-goro-tag {
+        font-size: 9px;
+      }
+      .yomifuda-goro-text {
+        font-size: 12px;
+        line-height: 1.28;
+      }
+      .yomifuda-banner {
+        padding: 5px 10px;
+        gap: 8px;
+      }
+      .yomifuda-art-thumb {
+        flex: 0 0 42px;
+        width: 42px;
+        height: 42px;
+      }
+      .hud-btn span.btn-text {
+        display: none;
+      }
+      .hud-pill {
+        padding: 5px 10px;
+        font-size: 13px;
+      }
+      .study-list {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-height: 440px) {
+      .title-scroll {
+        padding: 14px 18px;
+      }
+      .game-title {
+        font-size: 28px;
+      }
+      .title-subtitle {
+        margin-bottom: 10px;
+        font-size: 12px;
+      }
+      .diff-desc {
+        margin-bottom: 10px;
+        padding: 6px 10px;
+        min-height: auto;
+      }
+      .start-btn {
+        min-height: 44px;
+        font-size: 18px;
+      }
+      .title-secondary-btn {
+        min-height: 40px;
+        font-size: 14px;
+        margin-top: 8px;
+      }
+      .hud-btn span.btn-text {
+        display: none;
+      }
+      .hud-pill {
+        padding: 4px 9px;
+        font-size: 12px;
+      }
+      #yomifuda-wrap {
+        top: 6px;
+        left: 214px;
+        right: 158px;
+        width: auto;
+        transform: none;
+        gap: 6px;
+      }
+      .yomifuda-goro {
+        flex: 0 0 142px;
+        min-width: 112px;
+        padding: 3px 7px;
+      }
+      .yomifuda-goro-tag {
+        font-size: 9px;
+        margin-bottom: 1px;
+      }
+      .yomifuda-goro-text {
+        font-size: 11px;
+        line-height: 1.22;
+      }
+      .yomifuda-banner {
+        padding: 4px 10px;
+      }
+      .yomifuda-art-thumb {
+        flex: 0 0 36px;
+        width: 36px;
+        height: 36px;
+      }
+      .yomifuda-text {
+        font-size: 15px;
+      }
+      .yomifuda-sub,
+      .yomifuda-goro-kana {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Title Screen Overlay -->
+    <div id="title-overlay">
+      <div class="title-scroll" role="dialog" aria-label="新春かるた合戦 タイトル">
+        <div class="title-seal" aria-hidden="true">賀<br>正</div>
+        <div class="title-badge">小倉百人一首 全100首</div>
+        <h1 class="game-title">新春かるた合戦</h1>
+        <p class="title-subtitle">全100首から24枚をランダム出題！上の句を聞いて下の句の札を取ろう</p>
+
+        <div class="diff-label">― 難易度を選択 ―</div>
+        <div class="diff-group" id="difficulty-group">
+          <button type="button" class="diff-btn" data-diff="easy">
+            やさしい
+            <small>決まり字表示</small>
+          </button>
+          <button type="button" class="diff-btn active" data-diff="normal">
+            ふつう
+            <small>標準スピード</small>
+          </button>
+          <button type="button" class="diff-btn" data-diff="hard">
+            むずかしい
+            <small>先読みCPU</small>
+          </button>
+        </div>
+        <div class="diff-desc" id="diff-desc">
+          標準的なスピードで3人の達人と競い合います。素早く下の句を見つけよう！
+        </div>
+
+        <button type="button" class="start-btn" id="start-btn">試合開始！</button>
+        <button type="button" class="title-secondary-btn" id="btn-open-study">📖 全100首 読み札一覧（勉強モード）</button>
+        <div class="title-hint" id="control-hint">札をクリックまたはタップして獲得 ／ お手つきに注意！</div>
+      </div>
+    </div>
+
+    <!-- In-Game HUD Overlay -->
+    <div id="hud-overlay" class="hidden">
+      <div class="hud-top">
+        <div class="hud-pill-group">
+          <div class="hud-pill">残り <strong id="hud-remaining">24</strong>枚</div>
+          <div class="hud-pill" id="hud-diff-badge">ふつう</div>
+        </div>
+        <div class="hud-controls">
+          <button type="button" class="hud-btn" id="btn-voice" title="読み上げ音声切替">🗣️<span class="btn-text"> 音声ON</span></button>
+          <button type="button" class="hud-btn" id="btn-mute" title="BGM・効果音切替">🔊<span class="btn-text"> 音ON</span></button>
+          <button type="button" class="hud-btn" id="btn-back-title" title="タイトルへ戻る">🏠<span class="btn-text"> タイトル</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Yomifuda Reading Banner + Goro Mnemonic Card -->
+    <div id="yomifuda-wrap" class="hidden">
+      <aside class="yomifuda-goro hidden" id="yomifuda-goro" aria-label="決まり字の語呂合わせ">
+        <div class="yomifuda-goro-tag">語呂ヒント</div>
+        <div class="yomifuda-goro-text" id="yomifuda-goro-text"></div>
+        <div class="yomifuda-goro-kana hidden" id="yomifuda-goro-kana"></div>
+      </aside>
+      <div class="yomifuda-banner" id="yomifuda-banner">
+        <div class="yomifuda-art-thumb hidden" id="yomifuda-art" aria-hidden="true"></div>
+        <div class="yomifuda-banner-body">
+          <div class="yomifuda-tag" id="yomifuda-tag">読み札</div>
+          <div class="yomifuda-text" id="yomifuda-text"><span class="kimariji" id="yomifuda-text-kimariji"></span><span id="yomifuda-text-rest">まもなく読み上げます…</span></div>
+          <div class="yomifuda-sub" id="yomifuda-sub"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Study Mode Overlay (勉強用 読み札一覧) -->
+    <div id="study-overlay" class="hidden">
+      <div class="study-modal" role="dialog" aria-label="小倉百人一首 読み札一覧">
+        <div class="study-header">
+          <div class="study-title-wrap">
+            <h2 class="study-title">📖 読み札一覧</h2>
+            <span class="study-count-badge" id="study-count-badge">全100首</span>
+          </div>
+          <button type="button" class="study-close-btn" id="btn-close-study">✕ 閉じる</button>
+        </div>
+        <div class="study-toolbar">
+          <input type="search" id="study-search" class="study-search" placeholder="番号・歌・作者・決まり字・語呂で検索…" aria-label="読み札を検索">
+          <div class="study-filters" id="study-filters">
+            <button type="button" class="study-filter-btn active" data-filter="all">すべて</button>
+            <button type="button" class="study-filter-btn" data-filter="1">1字決まり</button>
+            <button type="button" class="study-filter-btn" data-filter="2">2字決まり</button>
+            <button type="button" class="study-filter-btn" data-filter="3">3字決まり</button>
+            <button type="button" class="study-filter-btn" data-filter="4plus">4〜6字</button>
+          </div>
+        </div>
+        <div class="study-list" id="study-list"></div>
+      </div>
+    </div>
+
+    <!-- Result Ranking Overlay -->
+    <div id="result-overlay" class="hidden">
+      <div class="result-card" role="dialog" aria-label="試合結果">
+        <h2 class="result-heading" id="result-heading">試合終了！</h2>
+        <p class="result-msg" id="result-msg">お正月かるた合戦の結果発表</p>
+        <div class="ranking-list" id="ranking-list"></div>
+        <div class="result-actions">
+          <button type="button" class="btn-secondary" id="btn-result-title">タイトルへ戻る</button>
+          <button type="button" class="btn-primary" id="btn-result-rematch">もう一戦！</button>
+        </div>
+        <button type="button" class="result-study-btn" id="btn-result-study">📖 読み札一覧で復習する</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
